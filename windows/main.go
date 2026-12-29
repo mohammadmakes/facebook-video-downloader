@@ -328,7 +328,6 @@ const splash = `<!doctype html><meta charset=utf-8><body style="margin:0;height:
 func (a *app) fillWindow() {
 	web := edge.NewChromium()
 	web.DataPath = filepath.Join(a.data, "window")
-	web.SetPermission(edge.CoreWebView2PermissionKindClipboardRead, edge.CoreWebView2PermissionStateAllow)
 	web.MessageCallback = func(m string) {
 		switch m {
 		case "drag":
