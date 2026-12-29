@@ -198,7 +198,7 @@ changed:["Couldn't read this video","Facebook may have changed its page. Quit th
 too_big:["This file is over the size limit","Pick a lower quality."],
 slow_down:["Too many requests","Wait a minute, then try again."],
 expired:["This result has expired","Select Find video again."],
-clip:["Couldn't read what you copied","Click in the box and press Ctrl+V."],
+clip:["Nothing to paste yet","Copy a Facebook video link first, or click in the box and press Ctrl+V."],
 offline:["The app isn't responding","Quit it from the icon beside the clock, then open it again."]};
 const FAQ=[
 ["Which videos can I save?","Public videos, Reels, Watch and posts, also from fb.watch and Share links. Private videos, friends-only posts, closed groups, Stories and live videos that are still running can't be saved."],
@@ -347,12 +347,14 @@ $("#form").onsubmit=async e=>{
 $("#url").oninput=label;
 $("#side").onclick=async()=>{
   if($("#url").value){reset();$("#url").focus();return}
-  let s; try{s=(await navigator.clipboard.readText()).trim()}catch{error="clip";paint();$("#url").focus();return}
+  let s=""; try{s=await copiedText()}catch{}
+  if(!s){error="clip";paint();$("#url").focus();return}
   lastCopied=s; $("#url").value=s; if(s)$("#form").requestSubmit(); else label();
 };
+const copiedText=async()=>DESKTOP?(await call("/api/copied",{})).text:(await navigator.clipboard.readText()).trim();
 async function copied(find){
   if(!settings.paste||busy||!document.hasFocus())return;
-  let s; try{s=(await navigator.clipboard.readText()).trim()}catch{return}
+  let s; try{s=await copiedText()}catch{return}
   if(s==lastCopied||s.length>600||!/^https?:\/\/((www|m|web)\.)?(facebook\.com\/(reel|share|watch|[^/\s]+\/(videos|posts)\/)|fb\.watch\/)\S+$/i.test(s))return;
   lastCopied=s; if(s==$("#url").value.trim())return;
   $("#url").value=s; label(); if(find)$("#form").requestSubmit();
