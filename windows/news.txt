@@ -1,0 +1,3 @@
+New design for the PC
+Close the window and the app keeps running beside the clock
+List of saved videos, settings and your own save folder

@@ -1,0 +1,8 @@
+__pycache__/
+log.txt*
+/windows/stage/
+/windows/.cache/
+/windows/app.rc
+/windows/*.syso
+/windows/*.exe
+/app/update.json

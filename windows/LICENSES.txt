@@ -1,0 +1,12 @@
+Facebook Video Downloader is an independent tool. It is not affiliated with Facebook or Meta.
+
+It includes these open source programs, unchanged unless noted:
+  FFmpeg           GPL v3         https://ffmpeg.org  (Windows build from the imageio-ffmpeg package; run as a separate program)
+  yt-dlp           Unlicense      https://github.com/yt-dlp/yt-dlp
+  Python 3.13      PSF licence    https://www.python.org  (build: astral-sh/python-build-standalone)
+  curl_cffi        MIT            https://github.com/lexiforest/curl_cffi
+  Flask, Werkzeug, Jinja, MarkupSafe, Click, ItsDangerous   BSD-3-Clause   https://palletsprojects.com
+  waitress         ZPL 2.1        https://github.com/Pylons/waitress
+  requests         Apache-2.0     https://requests.readthedocs.io
+  go-webview2, go-winloader   MIT / ISC   https://github.com/jchv  (go-webview2 has one small change: context menu enabled)
+Licence texts of the Python packages are in app\lib\*.dist-info.
