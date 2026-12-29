@@ -703,6 +703,12 @@ def folder_action(action):
     return all_settings()
 
 
+@app.post("/api/copied")
+def copied():
+    request.get_json()
+    return jsonify(text=desk.copied_text() if DESKTOP else "")
+
+
 @app.get("/api/events")
 def events():
     if not DESKTOP:

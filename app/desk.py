@@ -106,6 +106,36 @@ def open_folder(path):
         os.startfile(path)  # noqa: S606
 
 
+def copied_text():
+    """What the person last copied. Read here because the web window would ask for permission at every start."""
+    if os.name != "nt":
+        return ""
+    import ctypes as c
+    user, kernel = c.WinDLL("user32"), c.WinDLL("kernel32")
+    user.OpenClipboard.argtypes = [c.c_void_p]
+    user.GetClipboardData.restype = kernel.GlobalLock.restype = c.c_void_p
+    kernel.GlobalLock.argtypes = kernel.GlobalUnlock.argtypes = kernel.GlobalSize.argtypes = [c.c_void_p]
+    kernel.GlobalSize.restype = c.c_size_t
+    for _ in range(8):  # another program may be using it for a moment
+        if user.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        return ""
+    try:
+        handle = user.GetClipboardData(13)  # CF_UNICODETEXT
+        place = kernel.GlobalLock(handle) if handle else None
+        if not place:
+            return ""
+        try:
+            letters = min(kernel.GlobalSize(handle) // 2, 4000)
+            return c.string_at(place, letters * 2).decode("utf-16-le", "ignore").split("\0")[0].strip()
+        finally:
+            kernel.GlobalUnlock(handle)
+    finally:
+        user.CloseClipboard()
+
+
 # --- start with Windows ---
 
 def starts_with_windows():
