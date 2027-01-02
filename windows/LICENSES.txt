@@ -1,4 +1,4 @@
-Facebook Video Downloader is an independent tool. It is not affiliated with Facebook or Meta.
+Facebook and Instagram Downloader is an independent tool. It is not affiliated with Facebook, Instagram or Meta.
 
 It includes these open source programs, unchanged unless noted:
   FFmpeg           GPL v3         https://ffmpeg.org  (Windows build from the imageio-ffmpeg package; run as a separate program)

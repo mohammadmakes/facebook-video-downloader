@@ -127,11 +127,11 @@ details p{color:var(--soft);padding:0 0 14px;max-width:66ch;user-select:text}
 </head>
 <body>
 <aside data-drag>
-  <div class="brand"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#fff"/><path d="M20 9v14m-6.5-6.5L20 23l6.5-6.5M11.5 30h17" fill="none" stroke="#0866ff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Facebook Video Downloader</div>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#fff"/><path d="M20 9v14m-6.5-6.5L20 23l6.5-6.5M11.5 30h17" fill="none" stroke="#0866ff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ app_name }}</div>
   <h1>Paste a link, save the video</h1>
   <form id="form" novalidate>
     <label for="url">Video or Reel link</label>
-    <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="facebook.com/reel/...">
+    <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Facebook or Instagram link">
     <div class="pair"><button id="side" type="button">Paste</button><button id="go" type="submit">Find video</button></div>
   </form>
   <div id="msg" role="alert" hidden></div>
@@ -154,7 +154,7 @@ details p{color:var(--soft);padding:0 0 14px;max-width:66ch;user-select:text}
         <circle cx="150" cy="186" r="38" fill="#fff"/><path d="M139 167v38l31-19z" fill="#0866ff" stroke="#0866ff" stroke-width="5" stroke-linejoin="round"/>
       </svg>
       <h2>Your video shows up here</h2>
-      <p>On Facebook, open Share on a public video or Reel and choose Copy link. Then select Paste.</p>
+      <p>On Facebook or Instagram, open Share on a public video or Reel and choose Copy link. Then select Paste.</p>
     </div>
     <div id="results" aria-live="polite"></div>
     <section id="lately" data-desk hidden><div class="head"><h2>Saved lately</h2><button class="text" type="button" data-tab="downloads">See all</button></div><div id="few"></div></section>
@@ -172,13 +172,13 @@ details p{color:var(--soft);padding:0 0 14px;max-width:66ch;user-select:text}
     <div class="set"><label for="quality" style="flex:1">First choice of quality<small>You can still pick another for each video</small></label>
       <select id="quality"><option value="easy">Opens everywhere</option><option value="best">Sharpest</option><option value="small">Smallest video</option><option value="mp3">MP3, sound only</option></select></div>
     <label class="set"><span>Show the file when it is saved</span><input type="checkbox" data-set="open_folder"></label>
-    <label class="set"><span>Use a copied link by itself<small>When you come back to the app with a Facebook link copied</small></span><input type="checkbox" data-set="paste"></label>
+    <label class="set"><span>Use a copied link by itself<small>When you come back to the app with a Facebook or Instagram link copied</small></span><input type="checkbox" data-set="paste"></label>
     <label class="set"><span>Keep running when I close the window<small>The app stays beside the clock and finishes your downloads</small></span><input type="checkbox" data-set="keep"></label>
     <label class="set"><span>Start with Windows<small>Opens quietly beside the clock</small></span><input type="checkbox" data-set="startup"></label>
     <div class="set"><div>App update<small id="checked" role="status">Version {{ version or "for testing" }}</small></div><button class="grey" type="button" id="check">Check for updates</button></div>
     <h3>Help</h3>
     <div id="faq"></div>
-    <p class="foot">An independent tool. Not affiliated with Facebook or Meta. Download only videos you own or have permission to save.</p>
+    <p class="foot">An independent tool. Not affiliated with Facebook, Instagram or Meta. Download only videos you own or have permission to save.</p>
   </main>
 </div>
 
@@ -188,23 +188,25 @@ details p{color:var(--soft);padding:0 0 14px;max-width:66ch;user-select:text}
 {
 const DESKTOP={{ desktop|tojson }};
 const ERRORS={
-empty:["Paste a link first","Copy the link of a Facebook video or Reel and paste it in the box."],
-bad_link:["This isn't a Facebook video link","Use a link from facebook.com or fb.watch. In the video, open Share and choose Copy link."],
+empty:["Paste a link first","Copy the link of a Facebook or Instagram video and paste it in the box."],
+bad_link:["This isn't a Facebook or Instagram link","Use a link from facebook.com, fb.watch or instagram.com. In the video, open Share and choose Copy link."],
+one_video:["This link doesn't open one video","Profiles, Stories and sounds can't be saved. On Instagram, open the video or Reel itself, then choose Share and Copy link."],
 share_failed:["Couldn't open this share link","Open it in your browser, wait for the video, then copy the link from the address bar."],
-private:["Facebook asks for a login to see this video","It may be private, friends-only or age-restricted. Only public videos can be saved here."],
+private:["This video can't be seen without a login","It may be private, for friends or followers only, age-restricted or deleted. Only public videos can be saved here."],
+limited:["Too many visits without a login","The site has paused visits from your internet connection for now. Wait a while, then try again."],
 not_found:["No video found at this link","The post may be deleted, not public, or have photos only. Open the link in an incognito window to check."],
-network:["Couldn't reach Facebook","Check the internet connection and try again."],
-changed:["Couldn't read this video","Facebook may have changed its page. Quit the app, open it again so it can update, then try once more."],
+network:["Couldn't reach the site","Check the internet connection and try again."],
+changed:["Couldn't read this video","The site may have changed its page. Quit the app, open it again so it can update, then try once more."],
 too_big:["This file is over the size limit","Pick a lower quality."],
 slow_down:["Too many requests","Wait a minute, then try again."],
 expired:["This result has expired","Select Find video again."],
-clip:["Nothing to paste yet","Copy a Facebook video link first, or click in the box and press Ctrl+V."],
+clip:["Nothing to paste yet","Copy a Facebook or Instagram video link first, or click in the box and press Ctrl+V."],
 offline:["The app isn't responding","Quit it from the icon beside the clock, then open it again."]};
 const FAQ=[
-["Which videos can I save?","Public videos, Reels, Watch and posts, also from fb.watch and Share links. Private videos, friends-only posts, closed groups, Stories and live videos that are still running can't be saved."],
-["Why does it say the video is private?","The video is limited to friends, a group or logged-in people. Ask the owner for the file. If it is your own video, open it on Facebook and use the download option in its menu."],
-["Why is 1080p missing?","Facebook didn't make that size for this video, usually because the original upload was smaller."],
-["What does “Newer players only” mean?","Facebook stored that size in a newer format (VP9 or AV1). VLC and Chrome play it. For editing software, choose the one that says “Opens everywhere”."],
+["Which videos can I save?","Public videos, Reels and posts from Facebook and Instagram, also from Watch, fb.watch and Share links. Private accounts, friends-only posts, closed groups, Stories and live videos that are still running can't be saved."],
+["Why does it say the video is private?","The video is limited to friends, followers, a group or logged-in people. Ask the owner for the file. If it is your own video, open it on Facebook or Instagram and use the download option in its menu."],
+["Why is 1080p missing?","Facebook or Instagram didn't make that size for this video, usually because the original upload was smaller."],
+["What does “Newer players only” mean?","The site stored that size in a newer format (VP9 or AV1). VLC and Chrome play it. For editing software, choose the one that says “Opens everywhere”."],
 ["How do I quit the app?","Right-click its icon beside the clock and choose Quit."]];
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -355,7 +357,7 @@ const copiedText=async()=>DESKTOP?(await call("/api/copied",{})).text:(await nav
 async function copied(find){
   if(!settings.paste||busy||!document.hasFocus())return;
   let s; try{s=await copiedText()}catch{return}
-  if(s==lastCopied||s.length>600||!/^https?:\/\/((www|m|web)\.)?(facebook\.com\/(reel|share|watch|[^/\s]+\/(videos|posts)\/)|fb\.watch\/)\S+$/i.test(s))return;
+  if(s==lastCopied||s.length>600||!/^https?:\/\/((www|m|web)\.)?(facebook\.com\/(reel|share|watch|[^/\s]+\/(videos|posts)\/)|fb\.watch\/|instagram\.com\/([^/\s]+\/)?(reels?\/(?!audio\/)|p\/|tv\/|share\/))\S+$/i.test(s))return;
   lastCopied=s; if(s==$("#url").value.trim())return;
   $("#url").value=s; label(); if(find)$("#form").requestSubmit();
 }

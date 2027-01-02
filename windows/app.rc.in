@@ -5,8 +5,8 @@ FILEVERSION @COMMAS@
 PRODUCTVERSION @COMMAS@
 BEGIN
  BLOCK "StringFileInfo" BEGIN BLOCK "040904B0" BEGIN
-  VALUE "FileDescription", "Facebook Video Downloader"
-  VALUE "ProductName", "Facebook Video Downloader"
+  VALUE "FileDescription", "Facebook and Instagram Downloader"
+  VALUE "ProductName", "Facebook and Instagram Downloader"
   VALUE "FileVersion", "@VERSION@"
   VALUE "ProductVersion", "@VERSION@"
  END END

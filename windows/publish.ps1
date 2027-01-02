@@ -77,7 +77,7 @@ Say "Repository     : https://github.com/$repo"
 if ($isNew) {
   Say 'This makes a PUBLIC repository. Everyone can read the code, only you can change it.' Yellow
   if (-not $Yes -and (Read-Host 'Continue? Type yes') -ne 'yes') { Stop-Here 'nothing was changed.' }
-  if (-not (Run 'gh' @('repo', 'create', $repo, '--public', '--description', 'Windows app to save public Facebook videos and Reels as MP4 or MP3'))) { Stop-Here $out }
+  if (-not (Run 'gh' @('repo', 'create', $repo, '--public', '--description', 'Windows app to save public Facebook and Instagram videos as MP4 or MP3'))) { Stop-Here $out }
   Start-Sleep 2
 }
 

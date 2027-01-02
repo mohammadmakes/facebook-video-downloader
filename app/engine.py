@@ -1,6 +1,6 @@
 """Keeps the download engine (yt-dlp) current in the installed app.
 
-Facebook changes its pages often, so the engine must update more often than the app.
+Facebook and Instagram change their pages often, so the engine must update more often than the app.
 A new version is fetched from PyPI once a day, checked against PyPI's SHA-256, unpacked
 in the data folder, and used from the next start. If it can't load, the bundled one is used.
 """
@@ -43,6 +43,7 @@ def use_latest(data):
         import yt_dlp
         with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
             ydl.get_info_extractor("Facebook")
+            ydl.get_info_extractor("Instagram")
     except Exception:  # noqa: BLE001
         sys.path.remove(str(folder))
         for name in [n for n in sys.modules if n.split(".")[0] == "yt_dlp"]:

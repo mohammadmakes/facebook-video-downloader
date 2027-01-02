@@ -4,7 +4,18 @@ $ErrorActionPreference = 'Stop'
 $home_ = "$env:LOCALAPPDATA\Programs\Facebook Video Downloader"
 $data = "$env:LOCALAPPDATA\FacebookVideoDownloader"
 
+# shortcuts from before the app got its new name: the setup must replace them, not leave two
+$links = [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')
+foreach ($place in $links) {
+  $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$place\Facebook Video Downloader.lnk")
+  $link.TargetPath = "$home_\Facebook Video Downloader.exe"
+  $link.Save()
+}
 Start-Process (Resolve-Path $Setup) -ArgumentList '/S' -Wait
+foreach ($place in $links) {
+  if (Test-Path "$place\Facebook Video Downloader.lnk") { throw "the old shortcut is still in $place" }
+  if (-not (Test-Path "$place\Facebook and Instagram Downloader.lnk")) { throw "no new shortcut in $place" }
+}
 $got = (Get-Content "$home_\app\update.json" | ConvertFrom-Json).version
 if ($got -ne $Version) { throw "installed version is '$got', expected '$Version'" }
 
@@ -37,7 +48,7 @@ Add-Type -Namespace W -Name U -MemberDefinition @'
 [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
 public struct R { public int L, T, Rt, B; }
 '@
-$h = [W.U]::FindWindow('FacebookVideoDownloaderWindow', 'Facebook Video Downloader')  # $null would mean an empty title
+$h = [W.U]::FindWindow('FacebookVideoDownloaderWindow', 'Facebook and Instagram Downloader')  # $null would mean an empty title
 $r = New-Object W.U+R
 $null = [W.U]::GetWindowRect($h, [ref]$r)
 if ($h -eq [IntPtr]::Zero) { throw "the app has no window" }
@@ -66,4 +77,5 @@ if (Get-Process pythonw, 'Facebook Video Downloader' -ErrorAction SilentlyContin
 Start-Process "$home_\Uninstall.exe" -ArgumentList '/S' -Wait
 Start-Sleep 6
 if (Test-Path "$home_\app") { throw 'uninstall left the app behind' }
+foreach ($place in $links) { if (Test-Path "$place\Facebook and Instagram Downloader.lnk") { throw "uninstall left a shortcut in $place" } }
 'All good.'

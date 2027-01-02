@@ -106,10 +106,18 @@ def open_folder(path):
         os.startfile(path)  # noqa: S606
 
 
+clipboard = threading.Lock()  # two reads at once free the text under each other and crash the app
+
+
 def copied_text():
     """What the person last copied. Read here because the web window would ask for permission at every start."""
     if os.name != "nt":
         return ""
+    with clipboard:
+        return _copied_text()
+
+
+def _copied_text():
     import ctypes as c
     user, kernel = c.WinDLL("user32"), c.WinDLL("kernel32")
     user.OpenClipboard.argtypes = [c.c_void_p]

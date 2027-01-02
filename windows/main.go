@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	title     = "Facebook Video Downloader"
+	title     = "Facebook and Instagram Downloader"
 	className = "FacebookVideoDownloaderWindow"
 	width     = 1000
 	height    = 664
@@ -47,6 +47,11 @@ var (
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 )
 
+// Windows calls back into this program while it works, and Go may then move its stack. What the
+// arguments point to must be on the heap, or GetMessageW writes to the old place, a message is
+// lost, and the page's messages (close, minimize, drag) never arrive again.
+//
+//go:uintptrescapes
 func call(dll *windows.LazyDLL, name string, args ...uintptr) uintptr {
 	p := dll.NewProc(name)
 	if p.Find() != nil { // missing on older Windows
@@ -57,7 +62,16 @@ func call(dll *windows.LazyDLL, name string, args ...uintptr) uintptr {
 }
 
 func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
-func ptr(s string) uintptr   { return uintptr(unsafe.Pointer(utf16(s))) }
+
+var texts = map[string]*uint16{} // only used on the window's thread
+
+// ptr is for the few fixed texts given to call. They are kept, so they can't be freed during it.
+func ptr(s string) uintptr {
+	if texts[s] == nil {
+		texts[s] = utf16(s)
+	}
+	return uintptr(unsafe.Pointer(texts[s]))
+}
 
 func message(text string, flags uint32) int32 {
 	r, _ := windows.MessageBox(windows.HWND(ui.hwnd), utf16(text), utf16(title), flags)

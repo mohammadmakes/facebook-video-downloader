@@ -1,4 +1,4 @@
-"""Facebook Video Downloader (Flask + yt-dlp)."""
+"""Facebook and Instagram Downloader (Flask + yt-dlp)."""
 import copy
 import html
 import json
@@ -34,7 +34,7 @@ import yt_dlp
 from curl_cffi import requests as browser_requests
 from flask import Flask, abort, jsonify, render_template, request, send_file
 
-APP_NAME = os.environ.get("APP_NAME", "Facebook Video Downloader")
+APP_NAME = os.environ.get("APP_NAME", "Facebook and Instagram Downloader")
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8000"))
 MAX_FILE_MB = int(os.environ.get("MAX_FILE_MB", "2000"))
@@ -72,6 +72,7 @@ if os.environ.get("BEHIND_PROXY") == "1":
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 pool = ThreadPoolExecutor(max_workers=3)
+lookers = ThreadPoolExecutor(max_workers=6)
 lock = threading.Lock()
 found = {}  # token -> {"at", "info", "options"}
 jobs = {}   # id -> {"at", "state", "percent", "path", "name", "error"}
@@ -92,7 +93,8 @@ class Problem(Exception):
 
 # ---------- links ----------
 
-def is_facebook(url):
+def is_on(url, names):
+    """Only these sites and their subdomains, never a look-alike address."""
     try:
         p = urlparse(url)
         host = (p.hostname or "").lower()
@@ -100,28 +102,44 @@ def is_facebook(url):
     except ValueError:
         return False
     return (p.scheme in ("http", "https") and port in (None, 80, 443) and not p.username
-            and (host in ("facebook.com", "fb.watch", "fb.com")
-                 or host.endswith((".facebook.com", ".fb.com"))))
+            and (host in names or host.endswith(tuple("." + n for n in names if n != "fb.watch"))))
+
+
+def is_facebook(url):
+    return is_on(url, ("facebook.com", "fb.watch", "fb.com"))
+
+
+def is_instagram(url):
+    return is_on(url, ("instagram.com",))
+
+
+def instagram_post(url):
+    """The plain link of one post, without tracking: /reel/, /reels/, /p/ and /tv/, also after a user name."""
+    if not is_instagram(url):
+        return None
+    m = re.match(r"/(?:(?!share/)[^/]+/)?(reels?|p|tv)/(?!audio(?:/|$))([\w-]{5,})(?:/|$)", urlparse(url).path)
+    return f"https://www.instagram.com/{'p' if m[1] == 'p' else 'reel'}/{m[2]}/" if m else None
 
 
 def clean_link(text):
-    m = re.search(r"https?://\S+|(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.com)/\S+", text or "", re.I)
+    m = re.search(r"https?://\S+|(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.com|instagram\.com)/\S+", text or "", re.I)
     if not m:
         raise Problem("bad_link")
     url = m.group(0)
     if not url.lower().startswith("http"):
         url = "https://" + url
-    if not is_facebook(url):
+    if not is_facebook(url) and not is_instagram(url):
         raise Problem("bad_link")
     return url
 
 
 def after_login(url):
-    """facebook.com/login/?next=<real link> -> the real link."""
+    """facebook.com/login/?next=<real link> -> the real link. Instagram does the same under /accounts/login."""
     p = urlparse(url)
-    if p.path.startswith("/login"):
+    if p.path.startswith(("/login", "/accounts/login")):
         nxt = parse_qs(p.query).get("next", [""])[0]
-        if nxt and is_facebook(nxt):
+        nxt = nxt and urljoin(url, nxt)
+        if nxt and (instagram_post(nxt) if is_instagram(url) else is_facebook(nxt)):
             return nxt
         raise Problem("private")
     return url
@@ -148,14 +166,15 @@ def get_plain(url):
 
 
 def open_page(url, get):
-    """Fetch a page, following redirects by hand so we never leave Facebook."""
+    """Fetch a page, following redirects by hand so we never leave Facebook or Instagram."""
+    same_site = is_instagram if is_instagram(url) else is_facebook
     for _ in range(8):
         status, location, text = get(url)
         if status in (301, 302, 303, 307, 308) and location:
             url = after_login(urljoin(url, location))
-            if not is_facebook(url):
+            if not same_site(url):
                 raise Problem("share_failed")
-            if video_id_in(url):
+            if instagram_post(url) or (is_facebook(url) and video_id_in(url)):
                 return url, ""
             continue
         return url, text
@@ -186,6 +205,8 @@ def is_short(url):
 
 def resolve(url):
     """Turn a share link (fb.watch, /share/r/...) into the real video link."""
+    if is_instagram(url):
+        return resolve_instagram(url)
     if not is_short(url):
         return url
     last = None
@@ -211,12 +232,35 @@ def resolve(url):
     raise Problem(explain(last) if last and explain(last) == "network" else "share_failed")
 
 
+def resolve_instagram(url):
+    post = instagram_post(url)
+    if post:
+        return post
+    if not urlparse(url).path.startswith("/share/"):
+        raise Problem("one_video")  # a profile, a Story, a sound...
+    last = None
+    for get in (get_like_chrome, get_plain):
+        try:
+            final, page = open_page(url, get)
+        except Exception as e:  # noqa: BLE001 - try the next way
+            log.info("share link: %s gave %s", get.__name__, e or type(e).__name__)
+            last = e
+            continue
+        canonical = re.search(r'<link rel="canonical" href="([^"]+)"', page)
+        for candidate in (final, meta(page, "og:url"), html.unescape(canonical.group(1)) if canonical else ""):
+            if candidate and instagram_post(candidate):
+                return instagram_post(candidate)
+    if isinstance(last, Problem):
+        raise last
+    raise Problem("network" if last and explain(last) == "network" else "share_failed")
+
+
 # ---------- reading a video ----------
 
 def ydl_options(**extra):
     return {
         "quiet": True, "no_warnings": True, "noprogress": True,
-        "allowed_extractors": ["facebook", "facebook:reel"],
+        "allowed_extractors": ["facebook", "facebook:reel", "instagram"],
         "socket_timeout": 25, "retries": 3, "cachedir": False,
         "ffmpeg_location": FFMPEG,
         **extra,
@@ -229,7 +273,7 @@ def extract(url):
         try:
             return ydl.extract_info(url, download=False)
         except Exception as e:  # noqa: BLE001
-            video_id = video_id_in(url)
+            video_id = video_id_in(url) if is_facebook(url) else None
             if not video_id:
                 raise
             log.info("normal page failed (%s), trying the embed player", str(e)[:200])
@@ -315,6 +359,8 @@ def explain(error):
     msg = str(error).lower()
     if "no video found" in msg:  # this message also mentions logging in
         return "not_found"
+    if any(w in msg for w in ("rate-limit", "http error 429", "too many requests")):
+        return "limited"
     if any(w in msg for w in ("log in", "login", "registered users", "private", "cookies", "age-restricted")):
         return "private"
     if any(w in msg for w in ("max-filesize", "too large")):
@@ -323,7 +369,7 @@ def explain(error):
         return "bad_link"
     if any(w in msg for w in ("timed out", "getaddrinfo", "resolve", "connection", "network", "proxy", "could not connect")):
         return "network"
-    if any(w in msg for w in ("no video", "not available", "404", "isn't available", "removed", "no longer")):
+    if any(w in msg for w in ("no video", "not available", "not found", "404", "isn't available", "removed", "no longer")):
         return "not_found"
     return "changed"
 
@@ -332,17 +378,69 @@ def size_of(f):
     return f.get("filesize") or f.get("filesize_approx") or 0
 
 
+def weigh(url):
+    """The size of a file on the site's own file server, which may point to another one of its servers."""
+    r = requests.head(url, headers={"User-Agent": UA}, timeout=8, allow_redirects=True)
+    size = r.headers.get("content-length") or ""
+    return int(size) or None if r.ok and size.isdigit() else None
+
+
 def measure(info):
     """Facebook doesn't say how big its HD and SD files are, so ask its file server."""
     for f in info.get("formats") or []:
         host = urlparse(f.get("url") or "").hostname or ""
         if f.get("format_id") in ("hd", "sd") and not size_of(f) and host.endswith(".fbcdn.net"):
             try:
-                r = requests.head(f["url"], headers={"User-Agent": UA}, timeout=5)
-                if r.ok:
-                    f["filesize"] = int(r.headers.get("content-length") or 0) or None
-            except (requests.RequestException, ValueError):
+                f["filesize"] = weigh(f["url"])
+            except requests.RequestException:
                 return
+
+
+def read_file(url):
+    """Ask FFmpeg what is in a video file. It reads only the start of it."""
+    out = subprocess.run([FFMPEG, "-hide_banner", "-nostdin", "-protocol_whitelist", "https,tls,tcp,crypto",
+                          "-rw_timeout", "15000000", "-user_agent", UA, "-i", url],
+                         capture_output=True, stdin=subprocess.DEVNULL, timeout=25, creationflags=NO_WINDOW,
+                         check=False).stderr.decode("utf-8", "replace")
+    film = re.search(r"Video: (\w+).*?, (\d{2,5})x(\d{2,5})", out)
+    long = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out)
+    return {"codec": film and film[1], "width": film and int(film[2]), "height": film and int(film[3]),
+            "sound": "Audio: " in out, "seconds": int(long[1]) * 3600 + int(long[2]) * 60 + float(long[3]) if long else 0}
+
+
+def complete_instagram(info, post):
+    """Without a login Instagram gives no size, length or sound details, so read them from the file itself."""
+    whole, seen, formats = {}, set(), []
+    for f in info.get("formats") or []:
+        p = urlparse(f.get("url") or "")
+        if f.get("height") or f.get("vcodec") == "none":
+            formats.append(f)
+        elif p.path not in seen and p.scheme == "https" and (p.hostname or "").endswith((".fbcdn.net", ".cdninstagram.com")):
+            seen.add(p.path)  # the same file is listed up to three times
+            try:
+                whole = read_file(f["url"])
+                f["filesize"] = weigh(f["url"])
+            except (requests.RequestException, subprocess.SubprocessError, OSError) as e:
+                log.info("file details unreadable: %s", type(e).__name__)
+            if whole.get("codec"):
+                f.update(vcodec=whole["codec"], width=whole["width"], height=whole["height"],
+                         acodec="aac" if whole["sound"] else "none")
+            formats.append(f)
+    if whole.get("sound") and not any(f.get("vcodec") == "none" for f in formats):
+        # the sharper sizes came without their sound: only the whole file is any good
+        formats = [f for f in formats if f.get("acodec") != "none"]
+    info["formats"] = formats
+    info["duration"] = info.get("duration") or whole.get("seconds") or None
+    for f in formats:
+        if not size_of(f) and f.get("tbr") and info["duration"]:
+            f["filesize_approx"] = int(f["tbr"] * 125 * info["duration"])
+    for k in ("uploader", "channel", "thumbnail"):
+        info[k] = info.get(k) or post.get(k)
+    who = info["uploader"] or info["channel"] or ""
+    text = next((t.strip() for t in (info.get("description") or post.get("description") or "").splitlines() if t.strip()), "")
+    if len(text) > 120:
+        text = text[:117].rstrip() + "..."
+    info["title"] = " | ".join(t for t in (text or "Instagram video", who) if t)
 
 
 def options_for(info):
@@ -401,14 +499,14 @@ def options_for(info):
 def nice_title(info):
     title = re.sub(r"\s+", " ", info.get("title") or "").strip()
     parts = [p.strip() for p in title.split(" | ")]
-    if len(parts) > 1 and re.search(r"\b(views|reactions|comments|shares)\b", parts[0], re.I):
+    if info.get("extractor_key") != "Instagram" and len(parts) > 1 and re.search(r"\b(views|reactions|comments|shares)\b", parts[0], re.I):
         title = " | ".join(parts[1:])
-    return title or "Facebook video"
+    return title or "Video"
 
 
 def file_name(title, option):
     base = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title)
-    base = re.sub(r"\s+", " ", base).strip(" .")[:80].strip() or "facebook-video"
+    base = re.sub(r"\s+", " ", base).strip(" .")[:80].strip() or "video"
     return f"{base}.mp3" if option["kind"] == "audio" else f"{base} ({option['label']}).mp4"
 
 
@@ -554,10 +652,12 @@ def find():
         return jsonify(error="slow_down"), 429
     try:
         url = resolve(clean_link((request.get_json(silent=True) or {}).get("url")))
-        log.info("video link: %s", urlparse(url).path)
+        log.info("video link: %s%s", "instagram " if is_instagram(url) else "", urlparse(url).path)
         result = extract(url)
         entries = [e for e in (result.get("entries") or [result]) if e]
         videos = []
+        if is_instagram(url):  # a post can hold many videos, and each one is looked into
+            list(lookers.map(lambda e: complete_instagram(e, result), entries[:20]))
         for info in entries[:20]:
             measure(info)
             options = options_for(info)

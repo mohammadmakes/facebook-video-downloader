@@ -1,4 +1,4 @@
-New design for the PC
-Close the window and the app keeps running beside the clock
-List of saved videos, settings and your own save folder
-No more question about the clipboard
+Instagram: save public Reels and video posts too
+New name: Facebook and Instagram Downloader
+Fixed: minimize, close and moving the window could stop working
+Fixed: the app could stop after you copied a link
